@@ -109,10 +109,9 @@ class SqliteDatabaseManager extends DatabaseManager
         foreach ($schema->getTables() as $table) {
             foreach ($table->getColumns() as $column) {
                 if ($column->hasPlatformOption('collation')) {
-                    $column->setPlatformOptions(array_diff_key(
-                        $column->getPlatformOptions(),
-                        ['collation' => true]
-                    ));
+                    $platformOptions = $column->getPlatformOptions();
+                    unset($platformOptions['collation']);
+                    $column->setPlatformOptions($platformOptions);
                 }
             }
         }
