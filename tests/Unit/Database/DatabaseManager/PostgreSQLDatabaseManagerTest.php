@@ -8,8 +8,11 @@ use BehatDoctrineFixtures\Database\Manager\ConsoleManager\PostgreConsoleManager;
 use BehatDoctrineFixtures\Database\Manager\PostgreSQLDatabaseManager;
 use BehatDoctrineFixtures\Tests\Unit\Database\AbstractDatabaseManagerTest;
 use Doctrine\Common\DataFixtures\Executor\ORMExecutor;
+use Doctrine\Common\DataFixtures\Purger\ORMPurgerInterface;
+use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Result;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
 final class PostgreSQLDatabaseManagerTest extends AbstractDatabaseManagerTest
@@ -59,7 +62,7 @@ final class PostgreSQLDatabaseManagerTest extends AbstractDatabaseManagerTest
             ]
         );
 
-        $executor = self::createMock(ORMExecutor::class);
+        $executor = $this->createExecutor(self::createMock(ORMPurgerInterface::class));
 
         $databaseManager = new PostgreSQLDatabaseManager(
             $consoleManager,
@@ -111,9 +114,10 @@ final class PostgreSQLDatabaseManagerTest extends AbstractDatabaseManagerTest
                 ]
             );
 
-        $executor = self::createMock(ORMExecutor::class);
-        $executor->expects(self::exactly(1))
+        $purger = self::createMock(ORMPurgerInterface::class);
+        $purger->expects(self::exactly(1))
             ->method('purge');
+        $executor = $this->createExecutor($purger);
 
         $connection = $this->createConnectionMockWithPlatformAndParams(
             PostgreSQLPlatform::class,
@@ -188,7 +192,7 @@ final class PostgreSQLDatabaseManagerTest extends AbstractDatabaseManagerTest
             ]
         );
 
-        $executor = self::createMock(ORMExecutor::class);
+        $executor = $this->createExecutor(self::createMock(ORMPurgerInterface::class));
 
         $logger = self::createMock(LoggerInterface::class);
         $logger->expects(self::exactly(4))
@@ -257,9 +261,10 @@ final class PostgreSQLDatabaseManagerTest extends AbstractDatabaseManagerTest
             ]
         );
 
-        $executor = self::createMock(ORMExecutor::class);
-        $executor->expects(self::exactly(2))
+        $purger = self::createMock(ORMPurgerInterface::class);
+        $purger->expects(self::exactly(2))
             ->method('purge');
+        $executor = $this->createExecutor($purger);
 
         $logger = self::createMock(LoggerInterface::class);
         $logger->expects(self::exactly(5))
@@ -290,5 +295,13 @@ final class PostgreSQLDatabaseManagerTest extends AbstractDatabaseManagerTest
         );
         $databaseManager->prepareSchema();
         $databaseManager->prepareSchema();
+    }
+
+    private function createExecutor(ORMPurgerInterface $purger): ORMExecutor
+    {
+        $entityManager = self::createMock(EntityManagerInterface::class);
+        $entityManager->method('getEventManager')->willReturn(new EventManager());
+
+        return new ORMExecutor($entityManager, $purger);
     }
 }
